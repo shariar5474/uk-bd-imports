@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+:root {
+  --color-espresso: #4a281b;
+  --color-chocolate: #3a2118;
+  --color-chocolate-deep: #2b1710;
+  --color-cocoa: #75452d;
+  --color-mocha: #956747;
+  --color-cream: #f7f0e5;
+  --color-ivory: #fff9f2;
+  --color-champagne: #e8d8be;
+  --color-gold: #c49a58;
+  --color-gold-light: #e2b86b;
+  --color-dark-text: #322219;
+  --color-secondary-text: #806b5a;
+  --color-discount-red: #b5332a;
+  --background: #f7f0e5;
+  --foreground: #322219;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-espresso: #4a281b;
+  --color-chocolate: #3a2118;
+  --color-chocolate-deep: #2b1710;
+  --color-cocoa: #75452d;
+  --color-mocha: #956747;
+  --color-cream: #f7f0e5;
+  --color-ivory: #fff9f2;
+  --color-champagne: #e8d8be;
+  --color-gold: #c49a58;
+  --color-gold-light: #e2b86b;
+  --color-dark-text: #322219;
+  --color-secondary-text: #806b5a;
+  --color-discount-red: #b5332a;
+  --font-sans: var(--font-inter), var(--font-bengali), system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-cormorant), var(--font-bengali), Georgia, serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-cream);
+  color: var(--color-dark-text);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: var(--font-serif);
+}
+
+/* Luxury surface shadows */
+.shadow-luxury {
+  box-shadow: 0 8px 28px -8px rgba(58, 33, 24, 0.12), 0 2px 6px -2px rgba(74, 40, 27, 0.06);
+}
+
+.shadow-card-hover {
+  box-shadow: 0 14px 34px -10px rgba(58, 33, 24, 0.18), 0 4px 12px -4px rgba(196, 154, 88, 0.22);
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f7f0e5;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c8b398;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #956747;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
