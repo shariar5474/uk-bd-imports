@@ -109,6 +109,7 @@ export async function POST(request: Request) {
         const admin = createAdminSupabaseClient()!;
         await admin.from("coupons").upsert(
           {
+            id: body.id || undefined,
             code,
             description: body.description || "",
             discount_type: body.discountType || "percent",
@@ -121,18 +122,31 @@ export async function POST(request: Request) {
         );
       } else {
         updatePreviewDb((db) => {
-          db.coupons.unshift({
-            id: `cpn-${Date.now()}`,
-            code,
-            description: body.description || "",
-            discountType: body.discountType || "percent",
-            discountValue: Number(body.discountValue || 10),
-            minOrderAmount: Number(body.minOrderAmount || 0),
-            maxDiscountAmount: body.maxDiscountAmount ? Number(body.maxDiscountAmount) : null,
-            usageLimit: 500,
-            usedCount: 0,
-            isActive: true,
-          });
+          const idx = body.id ? db.coupons.findIndex((c) => c.id === body.id) : -1;
+          if (idx >= 0) {
+            db.coupons[idx] = {
+              ...db.coupons[idx],
+              code,
+              description: body.description || "",
+              discountType: body.discountType || "percent",
+              discountValue: Number(body.discountValue || 10),
+              minOrderAmount: Number(body.minOrderAmount || 0),
+              isActive: body.isActive ?? db.coupons[idx].isActive,
+            };
+          } else {
+            db.coupons.unshift({
+              id: `cpn-${Date.now()}`,
+              code,
+              description: body.description || "",
+              discountType: body.discountType || "percent",
+              discountValue: Number(body.discountValue || 10),
+              minOrderAmount: Number(body.minOrderAmount || 0),
+              maxDiscountAmount: body.maxDiscountAmount ? Number(body.maxDiscountAmount) : null,
+              usageLimit: 500,
+              usedCount: 0,
+              isActive: body.isActive ?? true,
+            });
+          }
         });
       }
       return NextResponse.json({ ok: true });
@@ -144,19 +158,53 @@ export async function POST(request: Request) {
       const slug = slugify(name);
       if (isSupabaseConfigured()) {
         const admin = createAdminSupabaseClient()!;
-        await admin.from("categories").upsert(
-          {
-            slug,
-            name,
-            name_bn: body.nameBn || name,
-            image_url: body.imageUrl || "/images/cat-other-imports.jpg",
-            display_order: Number(body.displayOrder || 10),
-          },
-          { onConflict: "slug" }
-        );
+        if (body.id) {
+          const { data, error } = await admin
+            .from("categories")
+            .update({
+              slug,
+              name,
+              name_bn: body.nameBn || name,
+              image_url: body.imageUrl || "/images/cat-other-imports.jpg",
+              display_order: Number(body.displayOrder || 10),
+            })
+            .eq("id", body.id)
+            .select()
+            .single();
+          if (error) throw new Error(error.message);
+          return NextResponse.json({ category: data });
+        }
+        const { data, error } = await admin
+          .from("categories")
+          .upsert(
+            {
+              slug,
+              name,
+              name_bn: body.nameBn || name,
+              image_url: body.imageUrl || "/images/cat-other-imports.jpg",
+              display_order: Number(body.displayOrder || 10),
+            },
+            { onConflict: "slug" }
+          )
+          .select()
+          .single();
+        if (error) throw new Error(error.message);
+        return NextResponse.json({ category: data });
       } else {
-        updatePreviewDb((db) => {
-          db.categories.push({
+        const cat = updatePreviewDb((db) => {
+          const idx = body.id ? db.categories.findIndex((c) => c.id === body.id) : -1;
+          if (idx >= 0) {
+            db.categories[idx] = {
+              ...db.categories[idx],
+              slug,
+              name,
+              nameBn: body.nameBn || name,
+              imageUrl: body.imageUrl || db.categories[idx].imageUrl,
+              displayOrder: Number(body.displayOrder || db.categories[idx].displayOrder),
+            };
+            return db.categories[idx];
+          }
+          const created = {
             id: `cat-${Date.now()}`,
             slug,
             name,
@@ -164,10 +212,12 @@ export async function POST(request: Request) {
             imageUrl: body.imageUrl || "/images/cat-other-imports.jpg",
             displayOrder: Number(body.displayOrder || db.categories.length + 1),
             isFeatured: true,
-          });
+          };
+          db.categories.push(created);
+          return created;
         });
+        return NextResponse.json({ category: cat });
       }
-      return NextResponse.json({ ok: true });
     }
 
     if (body.entity === "brand") {
@@ -176,51 +226,110 @@ export async function POST(request: Request) {
       const slug = slugify(name);
       if (isSupabaseConfigured()) {
         const admin = createAdminSupabaseClient()!;
-        await admin.from("brands").upsert(
-          { slug, name, country: body.country || "United Kingdom" },
-          { onConflict: "slug" }
-        );
+        if (body.id) {
+          const { data, error } = await admin
+            .from("brands")
+            .update({ slug, name, country: body.country || "United Kingdom" })
+            .eq("id", body.id)
+            .select()
+            .single();
+          if (error) throw new Error(error.message);
+          return NextResponse.json({ brand: data });
+        }
+        const { data, error } = await admin
+          .from("brands")
+          .upsert(
+            { slug, name, country: body.country || "United Kingdom" },
+            { onConflict: "slug" }
+          )
+          .select()
+          .single();
+        if (error) throw new Error(error.message);
+        return NextResponse.json({ brand: data });
       } else {
-        updatePreviewDb((db) => {
-          db.brands.push({
+        const brand = updatePreviewDb((db) => {
+          const idx = body.id ? db.brands.findIndex((b) => b.id === body.id) : -1;
+          if (idx >= 0) {
+            db.brands[idx] = {
+              ...db.brands[idx],
+              slug,
+              name,
+              country: body.country || db.brands[idx].country,
+            };
+            return db.brands[idx];
+          }
+          const created = {
             id: `br-${Date.now()}`,
             slug,
             name,
             country: body.country || "United Kingdom",
-          });
+          };
+          db.brands.push(created);
+          return created;
         });
+        return NextResponse.json({ brand });
       }
-      return NextResponse.json({ ok: true });
     }
 
     if (body.entity === "banner") {
+      if (!body.title || !String(body.title).trim()) {
+        throw new Error("Banner title is required");
+      }
       if (isSupabaseConfigured()) {
         const admin = createAdminSupabaseClient()!;
-        await admin.from("banners").upsert({
-          id: body.id || undefined,
+        const payload = {
           placement: body.placement || "hero",
           eyebrow: body.eyebrow || "UK-BD IMPORTS",
           eyebrow_bn: body.eyebrowBn || body.eyebrow || "ইউকে-বিডি ইমপোর্টস",
-          title: body.title,
-          title_bn: body.titleBn || body.title,
+          title: String(body.title).trim(),
+          title_bn: body.titleBn || String(body.title).trim(),
           subtitle: body.subtitle || "",
           subtitle_bn: body.subtitleBn || body.subtitle || "",
           primary_cta_text: body.primaryCtaText || "Shop Now",
           primary_cta_text_bn: body.primaryCtaTextBn || "এখনই কিনুন",
           primary_cta_href: body.primaryCtaHref || "/shop",
+          secondary_cta_text: body.secondaryCtaText || "",
+          secondary_cta_text_bn: body.secondaryCtaTextBn || "",
+          secondary_cta_href: body.secondaryCtaHref || "/wholesale",
           image_url: body.imageUrl || "/images/hero-luxury-imports.jpg",
-          is_active: true,
+          is_active: body.isActive ?? true,
+          sort_order: Number(body.sortOrder ?? 1),
+        };
+        const { data, error } = body.id
+          ? await admin.from("banners").update(payload).eq("id", body.id).select().single()
+          : await admin.from("banners").insert(payload).select().single();
+        if (error || !data) throw new Error(error?.message || "Failed to save banner");
+        return NextResponse.json({
+          banner: {
+            id: data.id,
+            placement: data.placement,
+            eyebrow: data.eyebrow,
+            eyebrowBn: data.eyebrow_bn,
+            title: data.title,
+            titleBn: data.title_bn,
+            subtitle: data.subtitle,
+            subtitleBn: data.subtitle_bn,
+            primaryCtaText: data.primary_cta_text,
+            primaryCtaTextBn: data.primary_cta_text_bn,
+            primaryCtaHref: data.primary_cta_href,
+            secondaryCtaText: data.secondary_cta_text || "",
+            secondaryCtaTextBn: data.secondary_cta_text_bn || "",
+            secondaryCtaHref: data.secondary_cta_href || "/wholesale",
+            imageUrl: data.image_url,
+            isActive: Boolean(data.is_active),
+            sortOrder: data.sort_order,
+          },
         });
       } else {
-        updatePreviewDb((db) => {
+        const banner = updatePreviewDb((db) => {
           const idx = body.id ? db.banners.findIndex((b) => b.id === body.id) : -1;
-          const banner = {
+          const next = {
             id: idx >= 0 ? db.banners[idx].id : `ban-${Date.now()}`,
             placement: body.placement || "hero",
             eyebrow: body.eyebrow || "UK-BD IMPORTS",
             eyebrowBn: body.eyebrowBn || body.eyebrow || "ইউকে-বিডি ইমপোর্টস",
-            title: body.title,
-            titleBn: body.titleBn || body.title,
+            title: String(body.title).trim(),
+            titleBn: body.titleBn || String(body.title).trim(),
             subtitle: body.subtitle || "",
             subtitleBn: body.subtitleBn || body.subtitle || "",
             primaryCtaText: body.primaryCtaText || "Shop Now",
@@ -230,14 +339,15 @@ export async function POST(request: Request) {
             secondaryCtaTextBn: body.secondaryCtaTextBn || "",
             secondaryCtaHref: body.secondaryCtaHref || "/wholesale",
             imageUrl: body.imageUrl || "/images/hero-luxury-imports.jpg",
-            isActive: true,
-            sortOrder: idx >= 0 ? db.banners[idx].sortOrder : db.banners.length + 1,
+            isActive: body.isActive ?? true,
+            sortOrder: Number(body.sortOrder ?? (idx >= 0 ? db.banners[idx].sortOrder : db.banners.length + 1)),
           };
-          if (idx >= 0) db.banners[idx] = banner;
-          else db.banners.unshift(banner);
+          if (idx >= 0) db.banners[idx] = next;
+          else db.banners.unshift(next);
+          return next;
         });
+        return NextResponse.json({ banner });
       }
-      return NextResponse.json({ ok: true });
     }
 
     if (body.entity === "review_moderate") {
@@ -264,6 +374,7 @@ export async function POST(request: Request) {
           .update({
             flat_rate: Number(body.flatRate),
             free_over_amount: body.freeOverAmount ? Number(body.freeOverAmount) : null,
+            estimated_days: body.estimatedDays || "2-4 business days",
           })
           .eq("id", body.id);
       } else {
@@ -272,6 +383,7 @@ export async function POST(request: Request) {
           if (z) {
             z.flatRate = Number(body.flatRate);
             z.freeOverAmount = body.freeOverAmount ? Number(body.freeOverAmount) : null;
+            if (body.estimatedDays) z.estimatedDays = body.estimatedDays;
           }
         });
       }
@@ -285,6 +397,41 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: msg },
       { status: msg === "UNAUTHORIZED" ? 401 : msg === "FORBIDDEN" ? 403 : 400 }
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    await requireAdminUser();
+    const { searchParams } = new URL(request.url);
+    const entity = searchParams.get("entity") || "";
+    const id = searchParams.get("id") || "";
+    if (!entity || !id) {
+      return NextResponse.json({ error: "entity and id required" }, { status: 400 });
+    }
+
+    if (isSupabaseConfigured()) {
+      const admin = createAdminSupabaseClient()!;
+      if (entity === "banner") await admin.from("banners").delete().eq("id", id);
+      else if (entity === "coupon") await admin.from("coupons").delete().eq("id", id);
+      else if (entity === "category") await admin.from("categories").update({ is_active: false }).eq("id", id);
+      else if (entity === "brand") await admin.from("brands").update({ is_active: false }).eq("id", id);
+      return NextResponse.json({ ok: true });
+    }
+
+    updatePreviewDb((db) => {
+      if (entity === "banner") db.banners = db.banners.filter((b) => b.id !== id);
+      else if (entity === "coupon") db.coupons = db.coupons.filter((c) => c.id !== id);
+      else if (entity === "category") db.categories = db.categories.filter((c) => c.id !== id);
+      else if (entity === "brand") db.brands = db.brands.filter((b) => b.id !== id);
+    });
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    return NextResponse.json(
+      { error: "Admin access required" },
+      { status: msg === "UNAUTHORIZED" ? 401 : 403 }
     );
   }
 }

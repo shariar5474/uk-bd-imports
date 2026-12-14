@@ -31,6 +31,7 @@ import {
 import { BrandLogo } from "@/components/BrandLogo";
 import { AdminAnalyticsCharts } from "@/components/admin/AdminAnalyticsCharts";
 import { AdminProductManager } from "@/components/admin/AdminProductManager";
+import { AdminBannerManager } from "@/components/admin/AdminBannerManager";
 import { useAppStore } from "@/components/providers/AppProviders";
 import { formatBDT, formatDateShort } from "@/lib/utils";
 import type {
@@ -124,6 +125,7 @@ export function AdminDashboardShell(props: AdminDashboardShellProps) {
   const [products, setProducts] = useState(props.initialProducts);
   const [applications, setApplications] = useState(props.initialApplications);
   const [quotations, setQuotations] = useState(props.initialQuotations);
+  const [shippingZones, setShippingZones] = useState(props.initialShippingZones);
   const [settings, setSettings] = useState(props.initialSettings);
 
   // New Coupon Form
@@ -1004,7 +1006,10 @@ export function AdminDashboardShell(props: AdminDashboardShellProps) {
 
           {section === "shipping" && (
             <div className="rounded-2xl bg-[#FFF9F2] border border-[#E8D8BE] p-5 space-y-3">
-              {props.initialShippingZones.map((z) => (
+              <h2 className="font-display text-2xl font-bold text-[#4A281B]">
+                Shipping Zones &amp; Delivery Charges
+              </h2>
+              {shippingZones.map((z, idx) => (
                 <div
                   key={z.id}
                   className="rounded-xl bg-white border border-[#E8D8BE] p-4 flex flex-wrap justify-between items-center gap-4 text-sm"
@@ -1012,16 +1017,71 @@ export function AdminDashboardShell(props: AdminDashboardShellProps) {
                   <div>
                     <p className="font-bold text-[#4A281B]">{z.name}</p>
                     <p className="text-xs text-[#806B5A]">
-                      {z.districts.join(", ")} • {z.estimatedDays}
+                      {z.districts.join(", ")}
                     </p>
                   </div>
-                  <div className="text-right font-bold text-[#4A281B]">
-                    Flat Rate: {formatBDT(z.flatRate)}
-                    {z.freeOverAmount && (
-                      <span className="block text-xs font-normal text-[#806B5A]">
-                        Free over {formatBDT(z.freeOverAmount)}
-                      </span>
-                    )}
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <label className="flex items-center gap-1">
+                      <span>Fee ৳:</span>
+                      <input
+                        type="number"
+                        value={z.flatRate}
+                        onChange={(e) => {
+                          const next = [...shippingZones];
+                          next[idx] = { ...z, flatRate: Number(e.target.value) };
+                          setShippingZones(next);
+                        }}
+                        className="w-20 rounded-lg border border-[#E8D8BE] px-2 py-1 font-bold"
+                      />
+                    </label>
+                    <label className="flex items-center gap-1">
+                      <span>Free over ৳:</span>
+                      <input
+                        type="number"
+                        value={z.freeOverAmount ?? ""}
+                        onChange={(e) => {
+                          const next = [...shippingZones];
+                          next[idx] = {
+                            ...z,
+                            freeOverAmount: e.target.value
+                              ? Number(e.target.value)
+                              : null,
+                          };
+                          setShippingZones(next);
+                        }}
+                        className="w-24 rounded-lg border border-[#E8D8BE] px-2 py-1"
+                      />
+                    </label>
+                    <input
+                      type="text"
+                      value={z.estimatedDays}
+                      onChange={(e) => {
+                        const next = [...shippingZones];
+                        next[idx] = { ...z, estimatedDays: e.target.value };
+                        setShippingZones(next);
+                      }}
+                      className="w-32 rounded-lg border border-[#E8D8BE] px-2 py-1"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await fetch("/api/admin/cms", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            entity: "shipping_zone",
+                            id: z.id,
+                            flatRate: z.flatRate,
+                            freeOverAmount: z.freeOverAmount,
+                            estimatedDays: z.estimatedDays,
+                          }),
+                        });
+                        if (res.ok) showToast(`Updated ${z.name}`);
+                      }}
+                      className="rounded-lg bg-[#4A281B] text-[#FFF9F2] px-3 py-1.5 font-semibold"
+                    >
+                      Save
+                    </button>
                   </div>
                 </div>
               ))}
@@ -1076,35 +1136,14 @@ export function AdminDashboardShell(props: AdminDashboardShellProps) {
           )}
 
           {section === "banners" && (
-            <div className="rounded-2xl bg-[#FFF9F2] border border-[#E8D8BE] p-5 space-y-3">
-              <h2 className="font-display text-xl font-bold text-[#4A281B]">
-                Homepage Hero &amp; Promo Banners
-              </h2>
-              {props.initialBanners.map((b) => (
-                <div
-                  key={b.id}
-                  className="rounded-xl bg-white border border-[#E8D8BE] p-4 flex justify-between items-center gap-4 text-sm"
-                >
-                  <div>
-                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-[#F7F0E5]">
-                      {b.placement}
-                    </span>
-                    <p className="font-bold text-[#4A281B] mt-1">{b.title}</p>
-                    <p className="text-xs text-[#806B5A]">{b.subtitle}</p>
-                  </div>
-                  <span className="text-xs font-mono text-[#806B5A]">
-                    {b.imageUrl}
-                  </span>
-                </div>
-              ))}
-            </div>
+            <AdminBannerManager initialBanners={props.initialBanners} />
           )}
 
           {/* WEBSITE SETTINGS CMS */}
           {section === "settings" && (
             <form
               onSubmit={handleSaveSettings}
-              className="rounded-2xl bg-[#FFF9F2] border border-[#E8D8BE] p-6 space-y-4 max-w-3xl"
+              className="rounded-2xl bg-[#FFF9F2] border border-[#E8D8BE] p-6 space-y-5 max-w-4xl"
             >
               <h2 className="font-display text-2xl font-bold text-[#4A281B]">
                 Website &amp; Storefront Settings
@@ -1164,6 +1203,91 @@ export function AdminDashboardShell(props: AdminDashboardShellProps) {
                       setSettings({
                         ...settings,
                         officeAddress: e.target.value,
+                      })
+                    }
+                    className="w-full rounded-xl border border-[#E8D8BE] bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">
+                    bKash Account Number
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.paymentInstructions.bkash.accountNumber}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        paymentInstructions: {
+                          ...settings.paymentInstructions,
+                          bkash: {
+                            ...settings.paymentInstructions.bkash,
+                            accountNumber: e.target.value,
+                          },
+                        },
+                      })
+                    }
+                    className="w-full rounded-xl border border-[#E8D8BE] bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">
+                    Nagad Account Number
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.paymentInstructions.nagad.accountNumber}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        paymentInstructions: {
+                          ...settings.paymentInstructions,
+                          nagad: {
+                            ...settings.paymentInstructions.nagad,
+                            accountNumber: e.target.value,
+                          },
+                        },
+                      })
+                    }
+                    className="w-full rounded-xl border border-[#E8D8BE] bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">
+                    Rocket Account Number
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.paymentInstructions.rocket.accountNumber}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        paymentInstructions: {
+                          ...settings.paymentInstructions,
+                          rocket: {
+                            ...settings.paymentInstructions.rocket,
+                            accountNumber: e.target.value,
+                          },
+                        },
+                      })
+                    }
+                    className="w-full rounded-xl border border-[#E8D8BE] bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">
+                    Facebook Page URL
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.socialLinks.facebook}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        socialLinks: {
+                          ...settings.socialLinks,
+                          facebook: e.target.value,
+                        },
                       })
                     }
                     className="w-full rounded-xl border border-[#E8D8BE] bg-white px-3 py-2 text-sm"
