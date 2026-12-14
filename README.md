@@ -13,3 +13,4 @@ Full-stack bilingual (Bangla + English) retail & B2B wholesale platform built wi
 
 See [DEPLOYMENT_GUIDE.md](./DEPLOYMENT_GUIDE.md) for Supabase SQL migrations, admin bootstrap, and Vercel deployment instructions.
 "# uk-bd-imports" 
+"# uk-bd-imports" 
